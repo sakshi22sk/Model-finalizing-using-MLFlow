@@ -1,35 +1,33 @@
-# train_evaluate_mlflow_5_models.py
-
+import pandas as pd
 import mlflow
 import mlflow.sklearn
-from sklearn.datasets import load_iris
+
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import (
-    accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
-    confusion_matrix
-)
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
 
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.svm import SVC
 from sklearn.neighbors import KNeighborsClassifier
 
-# =======================
-# Load & split dataset
-# =======================
-X, y = load_iris(return_X_y=True)
+# ======================
+# Load CSV dataset
+# ======================
+DATA_PATH = "data.csv"   # <-- your CSV file
+
+df = pd.read_csv(DATA_PATH)
+
+X = df.drop("target", axis=1)
+y = df["target"]
 
 X_train, X_val, y_train, y_val = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
 )
 
-# =======================
-# MLflow experiment
-# =======================
-mlflow.set_experiment("Train_Eval_5_ML_Models")
+# ======================
+# MLflow setup
+# ======================
+mlflow.set_experiment("CSV_Train_Eval_5_ML_Models")
 
 models = {
     "LogisticRegression": LogisticRegression(max_iter=300),
@@ -39,41 +37,31 @@ models = {
     "GradientBoosting": GradientBoostingClassifier(random_state=42)
 }
 
-# =======================
-# Train + Evaluate
-# =======================
+# ======================
+# Train & Evaluate
+# ======================
 for name, model in models.items():
     with mlflow.start_run(run_name=name):
 
-        # ---- Train ----
+        # Train
         model.fit(X_train, y_train)
 
-        # ---- Evaluate ----
+        # Predict
         y_pred = model.predict(X_val)
 
+        # Metrics
         acc = accuracy_score(y_val, y_pred)
         prec = precision_score(y_val, y_pred, average="weighted")
         rec = recall_score(y_val, y_pred, average="weighted")
         f1 = f1_score(y_val, y_pred, average="weighted")
-        cm = confusion_matrix(y_val, y_pred)
 
-        # ---- Log params ----
-        mlflow.log_param("model_name", name)
-
-        # ---- Log metrics ----
+        # Log
+        mlflow.log_param("model", name)
         mlflow.log_metric("accuracy", acc)
         mlflow.log_metric("precision", prec)
         mlflow.log_metric("recall", rec)
         mlflow.log_metric("f1_score", f1)
 
-        # ---- Log model ----
-        mlflow.sklearn.log_model(model, artifact_path="model")
+        mlflow.sklearn.log_model(model, "model")
 
-        # ---- Print results ----
-        print(f"\n{name}")
-        print(f"Accuracy : {acc:.4f}")
-        print(f"Precision: {prec:.4f}")
-        print(f"Recall   : {rec:.4f}")
-        print(f"F1-score : {f1:.4f}")
-        print("Confusion Matrix:")
-        print(cm)
+        print(f"{name} | acc={acc:.4f} f1={f1:.4f}")
